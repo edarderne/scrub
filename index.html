@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SCRUB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green: #1D9E75;
+    --green-light: #E1F5EE;
+    --green-dark: #0F6E56;
+    --amber: #BA7517;
+    --amber-light: #FAEEDA;
+    --red: #A32D2D;
+    --red-light: #FCEBEB;
+    --blue: #185FA5;
+    --blue-light: #E6F1FB;
+    --text: #1a1a1a;
+    --text-muted: #666;
+    --text-hint: #999;
+    --border: rgba(0,0,0,0.1);
+    --border-med: rgba(0,0,0,0.18);
+    --surface: #fff;
+    --surface-alt: #f7f6f3;
+    --surface-page: #f2f0ec;
+    --font-display: 'DM Mono', monospace;
+    --font-body: 'DM Sans', sans-serif;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--surface-page);
+    font-family: var(--font-body);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100vh;
+    background: var(--surface-page);
+    position: relative;
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ── HEADER ── */
+  .header {
+    padding: 20px 20px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  .logo {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--text);
+  }
+  .logo span { color: var(--green); }
+  .header-sub { font-size: 11px; color: var(--text-hint); margin-top: 1px; font-family: var(--font-display); letter-spacing: 0.04em; }
+  .icon-btn {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border-med);
+    background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    color: var(--text-muted);
+    transition: background 0.15s;
+  }
+  .icon-btn:hover { background: var(--surface-alt); }
+
+  /* ── PROGRESS BANNER ── */
+  .progress-banner {
+    margin: 12px 16px 0;
+    background: var(--surface);
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+  }
+  .progress-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .progress-count { font-size: 13px; color: var(--text-muted); }
+  .progress-pct { font-family: var(--font-display); font-size: 20px; font-weight: 500; color: var(--text); }
+  .track { height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .fill { height: 100%; background: var(--green); border-radius: 3px; transition: width 0.4s ease; }
+  .deadline-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-top: 10px; font-size: 11px; padding: 4px 10px;
+    border-radius: 20px; font-family: var(--font-display);
+    letter-spacing: 0.02em;
+  }
+  .tag-ok { background: var(--green-light); color: var(--green-dark); }
+  .tag-warn { background: var(--amber-light); color: var(--amber); }
+  .tag-late { background: var(--red-light); color: var(--red); }
+
+  /* ── SECTION ── */
+  .section-label {
+    display: flex; align-items: center; gap: 6px;
+    padding: 18px 20px 8px;
+    font-size: 10px; font-weight: 500; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--text-hint);
+    font-family: var(--font-display);
+  }
+  .section-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+  /* ── TASK CARD ── */
+  .task-card {
+    margin: 0 16px 8px;
+    background: var(--surface);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 14px;
+    cursor: pointer;
+    transition: transform 0.1s, border-color 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .task-card:active { transform: scale(0.985); }
+  .task-card.done { opacity: 0.5; }
+  .task-card.done .task-name { text-decoration: line-through; }
+
+  .check {
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 1.5px solid var(--border-med);
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    font-size: 13px;
+  }
+  .check.on { background: var(--green); border-color: var(--green); color: white; }
+
+  .task-body { flex: 1; min-width: 0; }
+  .task-name { font-size: 14px; color: var(--text); line-height: 1.35; }
+  .task-meta { font-size: 11px; color: var(--text-hint); margin-top: 2px; font-family: var(--font-display); }
+  .task-meta.warn { color: var(--amber); }
+  .task-meta.late { color: var(--red); }
+
+  .time-badge {
+    font-size: 11px; color: var(--text-hint);
+    font-family: var(--font-display);
+    flex-shrink: 0;
+  }
+
+  /* ── OWNER PIN SCREEN ── */
+  .pin-wrap {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 60px 32px 32px;
+    min-height: 100vh;
+    background: var(--surface-page);
+  }
+  .pin-logo { font-family: var(--font-display); font-size: 28px; letter-spacing: 0.16em; color: var(--text); margin-bottom: 6px; }
+  .pin-logo span { color: var(--green); }
+  .pin-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 48px; }
+  .pin-dots { display: flex; gap: 14px; margin-bottom: 40px; }
+  .pin-dot {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 1.5px solid var(--border-med);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .pin-dot.filled { background: var(--green); border-color: var(--green); }
+  .pin-dot.error { background: var(--red); border-color: var(--red); }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 280px; }
+  .key {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid var(--border-med);
+    background: var(--surface);
+    font-size: 22px;
+    font-family: var(--font-display);
+    color: var(--text);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.12s, transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .key:active { background: var(--surface-alt); transform: scale(0.93); }
+  .key.del { font-size: 16px; color: var(--text-muted); }
+  .key.empty { border: none; background: transparent; cursor: default; }
+  .pin-error { font-size: 12px; color: var(--red); margin-top: 16px; font-family: var(--font-display); letter-spacing: 0.04em; min-height: 18px; }
+
+  /* ── OWNER DASHBOARD ── */
+  .day-tabs {
+    display: flex; gap: 8px; padding: 14px 16px;
+  }
+  .day-tab {
+    flex: 1; padding: 9px; border-radius: 10px;
+    border: 1px solid var(--border-med);
+    font-size: 13px; font-family: var(--font-display);
+    letter-spacing: 0.04em;
+    cursor: pointer; background: var(--surface);
+    color: var(--text-muted);
+    transition: all 0.15s;
+  }
+  .day-tab.active {
+    background: var(--green); border-color: var(--green);
+    color: white; font-weight: 500;
+  }
+
+  .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 4px; }
+  .stat-box {
+    background: var(--surface); border-radius: 12px;
+    border: 1px solid var(--border); padding: 12px 14px;
+  }
+  .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-hint); font-family: var(--font-display); margin-bottom: 6px; }
+  .stat-val { font-size: 26px; font-family: var(--font-display); font-weight: 500; color: var(--text); }
+  .stat-note { font-size: 11px; color: var(--text-hint); margin-top: 2px; }
+
+  .owner-task {
+    margin: 0 16px 7px;
+    background: var(--surface);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 13px;
+  }
+  .owner-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .d-done { background: var(--green); }
+  .d-pending { background: var(--border-med); }
+  .d-late { background: var(--red); }
+  .owner-name { flex: 1; font-size: 13px; color: var(--text); }
+  .owner-time { font-size: 11px; font-family: var(--font-display); color: var(--text-hint); }
+
+  .back-row {
+    padding: 16px 16px 8px;
+    display: flex; align-items: center;
+  }
+  .back-btn {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; color: var(--text-muted);
+    background: none; border: none; cursor: pointer;
+    font-family: var(--font-body);
+    padding: 0;
+  }
+  .back-btn svg { width: 16px; height: 16px; }
+
+  .bottom-space { height: 40px; }
+
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-8px)}
+    40%{transform:translateX(8px)}
+    60%{transform:translateX(-6px)}
+    80%{transform:translateX(6px)}
+  }
+  .shake { animation: shake 0.4s ease; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- WORKER SCREEN -->
+  <div class="screen active" id="screen-worker">
+    <div class="header">
+      <div>
+        <div class="logo">SCR<span>U</span>B</div>
+        <div class="header-sub" id="worker-date"></div>
+      </div>
+      <button class="icon-btn" onclick="goToPin()" title="Owner view">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="progress-banner">
+      <div class="progress-row">
+        <span class="progress-count" id="w-count">0 of 0 tasks</span>
+        <span class="progress-pct" id="w-pct">0%</span>
+      </div>
+      <div class="track"><div class="fill" id="w-fill" style="width:0%"></div></div>
+      <div class="deadline-tag tag-ok" id="w-deadline">⏱ Floors by 13:30</div>
+    </div>
+
+    <div class="section-label"><span class="section-dot"></span>Morning</div>
+    <div id="morning-list"></div>
+
+    <div class="section-label"><span class="section-dot"></span>Afternoon</div>
+    <div id="afternoon-list"></div>
+
+    <div class="section-label"><span class="section-dot"></span>Today's rotation</div>
+    <div id="rotation-list"></div>
+
+    <div class="bottom-space"></div>
+  </div>
+
+  <!-- PIN SCREEN -->
+  <div class="screen" id="screen-pin">
+    <div class="pin-wrap">
+      <div class="pin-logo">SCR<span>U</span>B</div>
+      <div class="pin-sub">Enter owner PIN</div>
+      <div class="pin-dots" id="pin-dots">
+        <div class="pin-dot" id="d0"></div>
+        <div class="pin-dot" id="d1"></div>
+        <div class="pin-dot" id="d2"></div>
+        <div class="pin-dot" id="d3"></div>
+      </div>
+      <div class="keypad" id="keypad">
+        <button class="key" onclick="pinKey('1')">1</button>
+        <button class="key" onclick="pinKey('2')">2</button>
+        <button class="key" onclick="pinKey('3')">3</button>
+        <button class="key" onclick="pinKey('4')">4</button>
+        <button class="key" onclick="pinKey('5')">5</button>
+        <button class="key" onclick="pinKey('6')">6</button>
+        <button class="key" onclick="pinKey('7')">7</button>
+        <button class="key" onclick="pinKey('8')">8</button>
+        <button class="key" onclick="pinKey('9')">9</button>
+        <button class="key empty"></button>
+        <button class="key" onclick="pinKey('0')">0</button>
+        <button class="key del" onclick="pinDel()">⌫</button>
+      </div>
+      <div class="pin-error" id="pin-error"></div>
+    </div>
+  </div>
+
+  <!-- OWNER SCREEN -->
+  <div class="screen" id="screen-owner">
+    <div class="header">
+      <div>
+        <div class="logo">SCR<span>U</span>B</div>
+        <div class="header-sub">OWNER VIEW</div>
+      </div>
+      <button class="icon-btn" onclick="showWorker()" title="Back">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path d="M19 12H5M12 5l-7 7 7 7"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="day-tabs">
+      <button class="day-tab active" id="tab-tue" onclick="selectDay('tue')">TUESDAY</button>
+      <button class="day-tab" id="tab-thu" onclick="selectDay('thu')">THURSDAY</button>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="stat-label">Completed</div>
+        <div class="stat-val" id="o-done">0</div>
+        <div class="stat-note" id="o-of">of 0 tasks</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Floor status</div>
+        <div class="stat-val" id="o-floor" style="font-size:16px;padding-top:4px">—</div>
+        <div class="stat-note">target 13:30</div>
+      </div>
+    </div>
+
+    <div class="section-label"><span class="section-dot"></span>Morning</div>
+    <div id="o-morning"></div>
+    <div class="section-label"><span class="section-dot"></span>Afternoon</div>
+    <div id="o-afternoon"></div>
+    <div class="section-label"><span class="section-dot"></span>Rotation</div>
+    <div id="o-rotation"></div>
+    <div class="bottom-space"></div>
+  </div>
+
+</div>
+
+<script>
+const PIN = '1994';
+const TASKS = {
+  morning: [
+    {id:'m1', name:'Strip and remake beds / collect linen', deadline:null},
+    {id:'m2', name:'Start laundry (load 1)', deadline:null},
+    {id:'m3', name:'Wipe kitchen surfaces & stovetop', deadline:null},
+    {id:'m4', name:'Wash dishes / pack dishwasher', deadline:null},
+    {id:'m5', name:'Clean kitchen sink', deadline:null},
+    {id:'m6', name:'Sweep all floors', deadline:'13:30'},
+    {id:'m7', name:'Vacuum carpets & rugs', deadline:'13:30'},
+    {id:'m8', name:'Mop all floors', deadline:'13:30'},
+  ],
+  afternoon: [
+    {id:'a1', name:'Move laundry to dryer / hang washing', deadline:null},
+    {id:'a2', name:'Wipe bathrooms — basins, toilets, mirrors', deadline:null},
+    {id:'a3', name:'Empty all bins', deadline:null},
+    {id:'a4', name:'Fold & put away previous laundry', deadline:null},
+    {id:'a5', name:'Iron clothes (if needed)', deadline:null},
+  ],
+  rotation: [
+    {id:'r1',  name:'Deep clean oven & stovetop', freq:2},
+    {id:'r2',  name:'Clean inside microwave', freq:2},
+    {id:'r3',  name:'Scrub shower/bath tiles', freq:1},
+    {id:'r4',  name:'Wipe fridge exterior & handles', freq:1},
+    {id:'r5',  name:'Clean inside fridge', freq:8},
+    {id:'r6',  name:'Dust ceiling fans & light fittings', freq:2},
+    {id:'r7',  name:'Wipe skirting boards & bookshelves', freq:8},
+    {id:'r8',  name:'Clean windows', freq:2},
+    {id:'r9',  name:'Organise pantry', freq:8},
+    {id:'r10', name:'Wipe light switches, door handles, blinds & burglar bars', freq:1},
+    {id:'r11', name:'Clean & polish family shoes', freq:2},
+  ]
+};
+
+const FLOOR_IDS = ['m6','m7','m8'];
+
+let state = {};
+let visitIdx = {tue:0, thu:0};
+try { state = JSON.parse(localStorage.getItem('scrub_state')||'{}'); } catch(e){}
+try { visitIdx = JSON.parse(localStorage.getItem('scrub_vidx')||'{"tue":0,"thu":0}'); } catch(e){}
+if(!state.tue) state.tue = {};
+if(!state.thu) state.thu = {};
+
+function save() {
+  localStorage.setItem('scrub_state', JSON.stringify(state));
+  localStorage.setItem('scrub_vidx', JSON.stringify(visitIdx));
+}
+
+const today = new Date();
+const todayDow = today.getDay(); // 0=Sun,2=Tue,4=Thu
+const workerDay = todayDow === 4 ? 'thu' : 'tue';
+
+document.getElementById('worker-date').textContent =
+  today.toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long'}).toUpperCase();
+
+function getRotation(dayKey) {
+  const idx = visitIdx[dayKey];
+  return TASKS.rotation.filter((t,i) => idx % t.freq === i % t.freq).slice(0,3);
+}
+
+function checked(day,id) { return !!(state[day] && state[day][id]); }
+function ts(day,id) { return state[day] && state[day][id] ? state[day][id] : null; }
+
+function fmt(ms) {
+  if(!ms) return '';
+  const d = new Date(ms);
+  return d.toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'});
+}
+
+function toggle(day,id) {
+  if(!state[day]) state[day]={};
+  if(state[day][id]) { delete state[day][id]; }
+  else { state[day][id] = Date.now(); }
+  save();
+  renderWorker();
+  renderOwner();
+}
+
+function deadlineStatus() {
+  const now = new Date();
+  const mins = now.getHours()*60 + now.getMinutes();
+  const limit = 13*60+30;
+  const done = FLOOR_IDS.every(id => checked(workerDay,id));
+  if(done) return {cls:'tag-ok', txt:'✓ Floors done'};
+  if(mins > limit) return {cls:'tag-late', txt:'⚠ Floors overdue — kids home soon'};
+  if(mins > limit-30) return {cls:'tag-warn', txt:'⏱ Floors deadline 13:30 — hurry!'};
+  return {cls:'tag-ok', txt:'⏱ Floors by 13:30'};
+}
+
+function renderWorker() {
+  const dk = workerDay;
+  const rot = getRotation(dk);
+  renderList('morning-list', TASKS.morning, dk, false);
+  renderList('afternoon-list', TASKS.afternoon, dk, false);
+  renderList('rotation-list', rot, dk, false);
+  const all = [...TASKS.morning, ...TASKS.afternoon, ...rot];
+  const done = all.filter(t=>checked(dk,t.id)).length;
+  const pct = all.length ? Math.round(done/all.length*100) : 0;
+  document.getElementById('w-count').textContent = `${done} of ${all.length} tasks`;
+  document.getElementById('w-pct').textContent = pct+'%';
+  document.getElementById('w-fill').style.width = pct+'%';
+  const ds = deadlineStatus();
+  const dtag = document.getElementById('w-deadline');
+  dtag.className = 'deadline-tag '+ds.cls;
+  dtag.textContent = ds.txt;
+}
+
+function renderList(containerId, tasks, dayKey, ownerMode) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = '';
+  tasks.forEach(t => {
+    const on = checked(dayKey, t.id);
+    const time = ts(dayKey, t.id);
+    const now = new Date();
+    const mins = now.getHours()*60+now.getMinutes();
+
+    let metaText = '';
+    let metaCls = '';
+    if(ownerMode) {
+      metaText = on ? fmt(time) : (t.deadline ? 'by '+t.deadline : '—');
+    } else {
+      if(on) { metaText = fmt(time); }
+      else if(t.deadline) {
+        const [dh,dm] = t.deadline.split(':').map(Number);
+        const dlMins = dh*60+dm;
+        if(mins > dlMins) { metaText='Overdue'; metaCls='late'; }
+        else if(mins > dlMins-30) { metaText='By '+t.deadline; metaCls='warn'; }
+        else { metaText='By '+t.deadline; }
+      }
+    }
+
+    const div = document.createElement('div');
+    if(ownerMode) {
+      div.className='owner-task';
+      let dotCls='d-pending';
+      if(on) dotCls='d-done';
+      else if(t.deadline) {
+        const [dh,dm]=t.deadline.split(':').map(Number);
+        if(mins>dh*60+dm) dotCls='d-late';
+      }
+      div.innerHTML=`<div class="owner-dot ${dotCls}"></div>
+        <span class="owner-name">${t.name}</span>
+        <span class="owner-time">${metaText}</span>`;
+    } else {
+      div.className='task-card'+(on?' done':'');
+      div.innerHTML=`<div class="check ${on?'on':''}">
+          ${on?'<svg width="13" height="13" viewBox="0 0 14 14" fill="none"><polyline points="2,7 6,11 12,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}
+        </div>
+        <div class="task-body">
+          <div class="task-name">${t.name}</div>
+          ${metaText?`<div class="task-meta ${metaCls}">${metaText}</div>`:''}
+        </div>`;
+      div.onclick = () => toggle(dayKey, t.id);
+    }
+    el.appendChild(div);
+  });
+}
+
+// ── OWNER ──
+let ownerDay = 'tue';
+
+function renderOwner() {
+  const dk = ownerDay;
+  const rot = getRotation(dk);
+  renderList('o-morning', TASKS.morning, dk, true);
+  renderList('o-afternoon', TASKS.afternoon, dk, true);
+  renderList('o-rotation', rot, dk, true);
+  const all = [...TASKS.morning,...TASKS.afternoon,...rot];
+  const done = all.filter(t=>checked(dk,t.id)).length;
+  document.getElementById('o-done').textContent = done;
+  document.getElementById('o-of').textContent = 'of '+all.length+' tasks';
+  const fdone = FLOOR_IDS.every(id=>checked(dk,id));
+  const fEl = document.getElementById('o-floor');
+  if(fdone) { fEl.textContent='✓ Done'; fEl.style.color='#1D9E75'; }
+  else { fEl.textContent='Pending'; fEl.style.color='#999'; }
+}
+
+function selectDay(d) {
+  ownerDay = d;
+  document.getElementById('tab-tue').className='day-tab'+(d==='tue'?' active':'');
+  document.getElementById('tab-thu').className='day-tab'+(d==='thu'?' active':'');
+  renderOwner();
+}
+
+// ── PIN ──
+let pinEntry = '';
+
+function goToPin() {
+  pinEntry = '';
+  updateDots();
+  document.getElementById('pin-error').textContent='';
+  showScreen('screen-pin');
+}
+
+function pinKey(k) {
+  if(pinEntry.length >= 4) return;
+  pinEntry += k;
+  updateDots();
+  if(pinEntry.length === 4) {
+    setTimeout(() => {
+      if(pinEntry === PIN) {
+        renderOwner();
+        showScreen('screen-owner');
+      } else {
+        const dots = document.getElementById('pin-dots');
+        dots.classList.add('shake');
+        setTimeout(()=>dots.classList.remove('shake'),400);
+        [0,1,2,3].forEach(i=>document.getElementById('d'+i).className='pin-dot error');
+        document.getElementById('pin-error').textContent='Incorrect PIN';
+        setTimeout(()=>{ pinEntry=''; updateDots(); document.getElementById('pin-error').textContent=''; },1000);
+      }
+    },120);
+  }
+}
+
+function pinDel() {
+  pinEntry = pinEntry.slice(0,-1);
+  updateDots();
+}
+
+function updateDots() {
+  [0,1,2,3].forEach(i => {
+    const d = document.getElementById('d'+i);
+    d.className = 'pin-dot'+(i < pinEntry.length ? ' filled':'');
+  });
+}
+
+function showWorker() { showScreen('screen-worker'); }
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.className='screen');
+  document.getElementById(id).className='screen active';
+}
+
+renderWorker();
+setInterval(()=>{ renderWorker(); if(document.getElementById('screen-owner').classList.contains('active')) renderOwner(); }, 60000);
+</script>
+</body>
+</html>
